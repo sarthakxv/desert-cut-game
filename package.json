@@ -1,0 +1,12 @@
+{
+  "dependencies": {
+    "three": "0.186.1"
+  },
+  "type": "module",
+  "scripts": {
+    "test": "node test.mjs",
+    "dev": "python3 -m http.server 5173 --directory dist"
+  },
+  "name": "open-road",
+  "private": true
+}
