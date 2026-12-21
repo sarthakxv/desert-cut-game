@@ -78,3 +78,37 @@ dialog h2 span,.results em,#result-title{color:var(--orange)}
 #display-error{position:absolute;z-index:6;top:100px;right:4vw;background:var(--cream);padding:12px}
 @media(max-height:580px){.results{max-height:calc(100svh - 88px);top:57%}.results dl{margin:10px 0;padding:7px 0}.bottom :is(#edition,.road-note){display:none}}
 @media(max-width:480px){.results dt{font-size:8px}.results dd{font-size:27px}.results h2{font-size:64px}}
+
+#menu{top:52%;transform:translateY(-50%);max-height:calc(100svh - 164px);overflow:auto;padding:6px;width:min(440px,86vw)}
+#menu h1{margin:12px 0 16px;font-size:clamp(65px,14vh,120px)}
+#menu p{margin-bottom:12px}
+.team-choice,#highway{display:flex;align-items:center;justify-content:space-between;border:0;border-top:1px solid var(--line);min-height:44px;font-size:10px;font-weight:700;letter-spacing:1.2px;width:100%;padding:0;color:inherit;background:transparent}
+.team-choice{margin-bottom:9px}
+.team-choice select{cursor:pointer;background:transparent;color:inherit;border:none;font-size:14px;font-weight:600;font-family:inherit;text-align:right;max-width:80%;height:42px}
+#highway{border-bottom:1px solid var(--line);margin-top:8px}
+#highway:hover{color:var(--orange)}
+#highway span{font-size:19px}
+#load-status:empty{display:none}
+#menu .instructions{margin-top:14px}
+#map{position:absolute;inset:auto;height:auto;z-index:2;left:2vw;bottom:2vh;width:clamp(146px,17vw,260px);filter:drop-shadow(0 2px 5px #17221fa6);pointer-events:none}
+#count,#advice{position:absolute;left:50%;transform:translateX(-50%);z-index:3;color:var(--cream);text-align:center;pointer-events:none}
+#count{top:15%;font:italic 800 clamp(68px,12vh,140px)/1 'Barlow Condensed',Impact,sans-serif;text-shadow:0 4px 18px #20291e99}
+#advice{top:22%;background:#1e2824e6;border-left:4px solid var(--orange);padding:8px 15px;font-weight:700;font-size:12px;letter-spacing:1.3px;white-space:nowrap}
+#gp-results h2{color:var(--orange)}
+#gp-results p{font-size:16px}
+@media(max-height:740px){#menu h1{font-size:clamp(54px,11vh,86px)}#menu .primary{min-height:48px;padding:16px 20px}}
+@media(max-height:580px){#menu{top:58%;max-height:calc(100svh - 100px)}#menu h1 br{display:none}#menu h1 em{margin-left:12px}}
+@media(max-width:760px){#gp-hud .stat:last-child{display:none}#map{bottom:20%;width:110px}#count,#advice{top:23%}#gp-results dd{font-size:24px}}
+
+.team-choice{padding-left:10px}
+#menu .instructions{column-gap:12px}
+#gp-hud .stat strong{font-size:clamp(30px,3.3vw,58px)}
+@media(max-width:760px){#gp-hud .stat strong{font-size:26px}}
+#race-table{width:min(570px,96vw);padding:0 20px 16px}
+#race-table .eyebrow{align-items:center;position:sticky;top:0;padding:14px 0;background:var(--cream)}
+#close-table{padding:8px 4px;background:none;border:0;font-weight:bold;font-size:11px;color:var(--ink)}
+#race-table table{border-collapse:collapse;width:100%;text-align:left;font-size:clamp(11px,1.2vw,14px);font-variant-numeric:tabular-nums}
+#race-table th{font-size:10px;letter-spacing:1px}
+#race-table :is(th,td){padding:8px;border-bottom:1px solid var(--line)}
+#race-table :is(th,td):last-child{text-align:right}
+.player-row{background:#eb572521;font-weight:bold}

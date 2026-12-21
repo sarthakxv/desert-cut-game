@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#e9deca">
-  <meta name="description" content="Ride a desert highway, dodge traffic, and beat your best distance in Desert Cut.">
+  <meta name="description" content="Race 21 rivals at Desert Circuit or dodge traffic on the endless highway.">
   <title>Desert Cut</title>
-  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="style.css?v=6">
   <script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
 </head>
 <body>
@@ -14,7 +14,7 @@
     <canvas id="road" aria-label="3D highway. A/D or left/right to steer, W or up to accelerate, S, down, or Space to brake, P to pause." tabindex="0"></canvas>
     <header class="topbar">
       <div class="wordmark">DESERT<span>CUT</span><i>↗</i></div>
-      <div class="route"><span class="live-dot"></span> ROUTE 01 <b>DESERT HIGHWAY</b></div>
+      <div class="route"><span class="live-dot"></span> ROUND 01 <b>DESERT CIRCUIT</b></div>
       <div class="header-actions">
         <button id="sound" class="sound-button" aria-pressed="false">SOUND ON</button>
         <button id="settings" class="sound-button">SETTINGS</button>
@@ -24,6 +24,15 @@
         <button id="pause" class="icon-button" aria-label="Pause game" title="Pause (P)" hidden>Ⅱ</button>
       </div>
     </header>
+    <section id="gp-hud" class="hud" aria-label="Race timing" hidden>
+      <div class="stat"><span>POSITION</span><strong id="place"></strong></div>
+      <div class="stat"><span>LAP</span><strong id="lap"></strong></div>
+      <div class="stat"><span>RACE TIME</span><strong id="elapsed"></strong></div>
+      <div class="stat"><span>BEST LAP</span><strong id="best-lap"></strong></div>
+    </section>
+    <canvas id="map" width="400" height="400" aria-label="Circuit map" hidden></canvas>
+    <div id="count" role="status" hidden></div>
+    <div id="advice" hidden></div>
     <section id="hud" class="hud" aria-label="Ride statistics" hidden>
       <div class="stat"><span>DISTANCE</span><strong id="distance">0<span>m</span></strong></div>
       <div class="stat"><span>NEAR MISSES</span><strong id="misses">00</strong></div>
@@ -33,10 +42,12 @@
     <div id="stopped" class="toast" role="status" hidden>USE THROTTLE TO MOVE</div>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <section id="menu" class="menu" aria-labelledby="menu-title">
-      <div class="eyebrow"><span>THE ROAD IS YOURS</span><span>01 / DESERT</span></div>
-      <h1 id="menu-title">JUST ONE<br>MORE <em>RIDE.</em></h1>
-      <p id="menu-description">Watch for turn signals. Dodge traffic.<br>Chain close passes for up to 5× points.</p>
-      <button id="start" class="primary" disabled><span id="start-label">LOADING THE HIGHWAY</span><span aria-hidden="true">↗</span></button>
+      <div class="eyebrow"><span>DESERT GRAND PRIX</span><span>22 RIDERS / 04 LAPS</span></div>
+      <h1 id="menu-title">LIGHTS<br><em>OUT.</em></h1>
+      <p id="menu-description">Start in P11. Hold throttle for the launch.<br>Choose your line and brake before the bends.</p>
+      <label class="team-choice"><span>TEAM</span><select id="team"></select></label>
+      <button id="start" class="primary" disabled><span id="start-label">LOADING THE GRID</span><span aria-hidden="true">↗</span></button>
+      <button id="highway" disabled>ENDLESS HIGHWAY <span>↗</span></button>
       <div id="load-status" class="load-status" role="status">Bringing the desert to your browser…</div>
       <div class="instructions"><div><kbd>←</kbd><kbd>→</kbd><span>STEER</span></div><div><kbd>W</kbd><kbd>↑</kbd><span>THROTTLE</span></div><div><kbd>S</kbd><kbd>↓</kbd><span>BRAKE</span></div><div><kbd>P</kbd><span>PAUSE</span></div></div>
     </section>
@@ -52,6 +63,19 @@
       <button id="resume" class="primary" autofocus><span>RESUME</span><span>↗</span></button>
       <div class="secondary" id="pause-actions"><button id="restart">RESTART</button><button id="home">MAIN MENU</button></div>
     </dialog>
+    <section class="menu results" id="gp-results" aria-label="Race results" hidden>
+      <div class="eyebrow"><span id="flag"></span><span>DESERT GP / 04 LAPS</span></div>
+      <h2 id="classification"></h2>
+      <p id="winner"></p>
+      <dl><div><dt>YOUR TIME</dt><dd id="your-time"></dd></div><div><dt>BEST LAP</dt><dd id="your-lap"></dd></div></dl>
+      <button class="primary" id="race-retry">RACE AGAIN <span>↗</span></button>
+      <div class="secondary"><button id="race-home">MAIN MENU</button><button id="standings">FULL RESULTS ↗</button></div>
+    </section>
+    <dialog id="race-table" aria-label="Final standings">
+      <div class="eyebrow"><span>DESERT GRAND PRIX</span><button id="close-table">CLOSE ×</button></div>
+      <table><thead><tr><th>POS</th><th>RIDER</th><th>TEAM</th><th>TIME</th></tr></thead><tbody id="positions"></tbody></table>
+    </dialog>
+
     <section class="menu results" id="results" aria-labelledby="result-title" hidden>
       <div class="eyebrow"><span id="result-title">RIDE OVER</span><span>01 / DESERT</span></div>
       <h2><span id="final-distance"></span><em> M</em></h2>
@@ -66,7 +90,7 @@
       <div class="secondary"><button id="result-home">MAIN MENU</button><span>R TO RETRY</span></div>
     </section>
     <div id="display-error" role="status" hidden>Fullscreen unavailable</div>
-    <footer class="bottom"><span id="edition">DESERT CUT <b>01 / DESERT HIGHWAY</b></span><span class="speed" id="speedometer" hidden><strong id="speed">0</strong> KM/H<i aria-hidden="true" class="speed-track"><i id="speed-fill"></i></i></span><span class="road-note">KEEP YOUR EYES ON THE ROAD <i>↗</i></span></footer>
+    <footer class="bottom"><span id="edition">DESERT CUT <b>01 / DESERT</b></span><span class="speed" id="speedometer" hidden><strong id="speed">0</strong> KM/H<i aria-hidden="true" class="speed-track"><i id="speed-fill"></i></i></span><span class="road-note">KEEP YOUR EYES ON THE ROAD <i>↗</i></span></footer>
     <nav class="touch-controls" id="touch-controls" aria-label="Driving controls" hidden><div class="steering-controls"><button data-control="left" aria-label="Steer left">←</button><button data-control="right" aria-label="Steer right">→</button></div><div class="pedals"><button data-control="brake" aria-label="Brake" aria-pressed="false" class="brake">BRAKE<small>S / ↓ / SPACE</small></button><button data-control="accelerate" aria-label="Accelerate" aria-pressed="false" class="throttle">THROTTLE<small>W / ↑</small></button></div></nav>
     <div id="pass-edge" aria-hidden="true"></div>
     <div id="vignette" aria-hidden="true"></div>
@@ -76,6 +100,9 @@
   <audio id="audio-near-miss" src="assets/audio/near-miss.mp3?v=2" preload="none"></audio>
   <audio id="audio-brake" src="assets/audio/brake.mp3?v=2" preload="none"></audio>
   <audio id="audio-crash" src="assets/audio/crash.mp3?v=2" preload="none"></audio>
-  <script type="module" src="game.js?v=7"></script>
+  <audio id="audio-tick" src="assets/audio/tick.wav"></audio>
+  <audio id="audio-go" src="assets/audio/go.wav"></audio>
+  <audio id="audio-finish" src="assets/audio/finish.wav"></audio>
+  <script type="module" src="game.js?v=8"></script>
 </body>
 </html>

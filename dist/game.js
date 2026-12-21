@@ -3,7 +3,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { advanceRide } from './simulation.js';
 import { MAX_MULTIPLIER, newRide, createTraffic, advanceTraffic } from './traffic.js';
 import { readControls } from './controls.js';
-import { RideAudio } from './sound.js?v=3';
+import { RideAudio } from './sound.js?v=4';
+import { grandPrix } from './grand-prix.js';
 import { setupSettings } from './settings.js';
 import { createFeedback } from './feedback.js';
 
@@ -11,6 +12,7 @@ const $ = id => document.getElementById(id);
 const canvas = $('road');
 const audio = new RideAudio();
 const scene = new THREE.Scene();
+let gp, racing=true;
 scene.background = new THREE.Color('#d7dece');
 scene.fog = new THREE.Fog('#d7dece', 85, 250);
 // Keep depth precision inside the visible range; fog ends at 250 meters.
@@ -104,8 +106,9 @@ try {
     $('game').append(signal);
     cars.push({model,signal});vehicles.add(model);
   }
-  mode='menu'; $('start').disabled=false; $('start-label').textContent='HIT THE HIGHWAY';
-  $('load-status').textContent='Ready when you are.';
+  gp=grandPrix(bike,loaded[2].scene,camera,audio,reducedMotion);
+  mode='menu'; $('start').disabled=$('highway').disabled=false; $('start-label').textContent='START RACE';
+  $('load-status').textContent='';
   document.body.dataset.ready='true';
 } catch(error) {
   console.error(error); $('load-status').textContent='The highway could not load. Check your connection and reload.';
@@ -132,10 +135,13 @@ function drawTraffic() {
   });
 }
 function clearInput() {keys.clear();Object.keys(touch).forEach(k=>touch[k]=false);}
-function startRide() {
+function startRide(raceMode=racing) {
   if(!bike || mode==='loading') return;
   panel.close();
+  racing=raceMode;
+  gp.hide();
   $('results').hidden=true;
+  document.querySelector('#pause-menu .eyebrow span').textContent=racing?'DESERT GRAND PRIX':'DESERT HIGHWAY';
   previousBest = best;
   clearInput();ride=newRide();traffic=createTraffic();feedback.reset();
   $('toast').textContent='';toastTimer=0;
@@ -146,10 +152,14 @@ function startRide() {
   $('menu').hidden=true;$('hud').hidden=false;$('speedometer').hidden=false;
   $('touch-controls').hidden=false;$('pause').hidden=false;$('pause').textContent='Ⅱ';$('pause').setAttribute('aria-label','Pause game');
   canvas.focus(); updateHud();
+  if(racing) {
+    $('hud').hidden=true;
+    gp.start();
+  }
 }
 function openPanel(paused) {
   $('pause-title').innerHTML = (paused ? 'PAUSED' : 'SETTINGS') + '<span>.</span>';
-  $('pause-distance').textContent = paused ? Math.floor(ride.distance).toLocaleString() + ' M' : '';
+  $('pause-distance').textContent = paused ? (racing ? 'LAP '+gp.state().lap+' / 4' : Math.floor(ride.distance).toLocaleString() + ' M') : '';
   $('pause-actions').hidden = !paused;
   $('resume').firstElementChild.textContent = paused ? 'RESUME RIDE' : 'DONE';
   panel.showModal();
@@ -168,9 +178,10 @@ function pauseRide() {
     $('touch-controls').hidden = false;
     canvas.focus();
   }
-  drawTraffic();
+  if(!racing) drawTraffic();
 }
 function saveRecords() {
+  if(racing)return;
   best = Math.max(best, ride.distance);
   bestChain = Math.max(bestChain, ride.maxCombo);
   try {
@@ -183,6 +194,7 @@ function mainMenu() {
   if (mode === 'paused') saveRecords();
   panel.close();
   mode = 'menu';
+  racing=true;gp.hide();
   clearInput();
   audio.stop();
   feedback.reset();
@@ -194,6 +206,7 @@ function mainMenu() {
   for (const id of ['hud','results','pause','speedometer','touch-controls']) $(id).hidden=true;
   $('toast').textContent='';
   $('stopped').hidden=true;
+  gp.grid();
   $('menu').hidden=false;
   $('start').focus();
 }
@@ -253,16 +266,18 @@ function passedCar(points) {
     ], {duration:270,easing:'ease-out'});
   }
 }
-$('start').addEventListener('click',()=>{if(mode!=='error')startRide();});
+$('start').addEventListener('click',()=>{if(mode!=='error')startRide(true);});
 $('pause').onclick = pauseRide;
 $('settings').onclick = () => openPanel(false);
 $('resume').onclick = () => mode === 'paused' ? pauseRide() : panel.close();
 panel.oncancel = event => event.preventDefault();
 $('restart').onclick = () => { saveRecords(); startRide(); };
-$('retry').onclick = startRide;
+$('highway').onclick = () => startRide(false);
+$('retry').onclick = $('race-retry').onclick = () => startRide();
+$('race-home').onclick = mainMenu;
 $('home').onclick = $('result-home').onclick = mainMenu;
 addEventListener('keydown',e=>{
-  if(e.altKey || e.ctrlKey || e.metaKey) return;
+  if(e.altKey || e.ctrlKey || e.metaKey || $('race-table').open) return;
   if(panel.open) {
     if(e.code==='Escape' || (e.code==='KeyP' && mode==='paused')) {
       e.preventDefault();
@@ -276,7 +291,7 @@ addEventListener('keydown',e=>{
     pauseRide();
     return;
   }
-  if(e.code==='KeyR'&&!e.repeat&&(mode==='crashed'||mode==='impact'))startRide();
+  if(e.code==='KeyR'&&!e.repeat&&(mode==='crashed'||mode==='impact'||mode==='finished'))startRide();
   if(mode==='playing')keys.add(e.code);
 });
 addEventListener('keyup',e=>keys.delete(e.code));
@@ -290,8 +305,23 @@ for(const button of document.querySelectorAll('[data-control]')) {
 
 let previous=performance.now(), hudClock=0;
 function frame(now) {
-  const dt=Math.min((now-previous)/1000,0.05);previous=now;renderClock+=dt;
-  if(mode==='playing') {
+  const elapsed=Math.max(0,(now-previous)/1000);
+  const dt=Math.min(elapsed,0.05);previous=now;renderClock+=dt;
+  if(mode==='playing' && racing) {
+    const input=readControls(keys,touch);
+    for(const button of document.querySelectorAll('[data-control]')) {
+      const name=button.dataset.control;
+      const active=name==='left'?input.steer<0:name==='right'?input.steer>0:input[name];
+      button.setAttribute('aria-pressed',String(active));
+    }
+    if(gp.update(input,Math.min(.2,elapsed))) {
+      mode='finished';
+      clearInput();audio.stop();audio.play('finish',.5);
+      document.body.classList.remove('riding');
+      $('speedometer').hidden=$('touch-controls').hidden=$('pause').hidden=true;
+      gp.result();
+    }
+  } else if(mode==='playing') {
     const input=readControls(keys,touch);
     const lastScore = ride.score, passed = ride.passed, overtaken = ride.overtaken, distance = ride.distance, previousX = ride.x;
     let hit = false;
@@ -318,14 +348,14 @@ function frame(now) {
     drawTraffic();
   } else if(mode==='impact') {
     if(feedback.crashFrame(dt)) showResults();
-  } else if(mode==='menu'||mode==='loading'||mode==='error') {
+  } else if(!gp && (mode==='menu'||mode==='loading'||mode==='error')) {
     camera.position.set(-9,5.0,10.0);camera.lookAt(2.8,0.5,-4);
     if(bike&&!reducedMotion)bike.rotation.z=Math.sin(renderClock*0.6)*0.012;
   }
   if(mode==='playing' && toastTimer>0){toastTimer-=dt;if(toastTimer<=0)$('toast').textContent='';}
-  renderer.render(scene,camera);
+  renderer.render(racing && gp ? gp.scene : scene,camera);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 // Read-only state for repeatable browser smoke tests and future tuning.
-window.desertCut={getState:()=>({mode,...ride,best,bestChain,carCount:cars.length,assetsReady:!!bike}),pause:pauseRide};
+window.desertCut={getState:()=>racing && gp ? {mode,racing,...gp.state(),assetsReady:true} : ({mode,racing,...ride,best,bestChain,carCount:cars.length,assetsReady:!!bike}),pause:pauseRide};

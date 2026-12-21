@@ -1,3 +1,4 @@
+import './race.test.mjs';
 import './feedback.test.mjs';
 import './traffic.test.mjs';
 import assert from 'node:assert/strict';

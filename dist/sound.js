@@ -13,7 +13,7 @@ export class RideAudio {
     } catch {}
     this.playing = false;
     this.lastBrake = false;
-    this.sounds = Object.fromEntries(['engine','start','near-miss','brake','crash'].map(name => {
+    this.sounds = Object.fromEntries(['engine','start','near-miss','brake','crash','tick','go','finish'].map(name => {
       const audio = document.getElementById(`audio-${name}`);
       audio.preload = 'auto';
       audio.preservesPitch = false;
