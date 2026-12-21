@@ -21,6 +21,10 @@ assert(overlaps(0,0,2));
 assert(!overlaps(0,3.4,2));
 assert(!overlaps(0,0,-6));
 const media = new Map();
+const storage = new Map();
+Object.defineProperty(globalThis, 'localStorage', {
+  configurable:true, value:{getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value)}
+});
 globalThis.document={getElementById(id){
   if(!media.has(id))media.set(id,{paused:true,currentTime:0,volume:1,play(){this.paused=false;return Promise.resolve();},pause(){this.paused=true;}});
   return media.get(id);
@@ -36,7 +40,16 @@ const pass = media.get('audio-near-miss');
 const quiet = pass.volume, low = pass.playbackRate;
 audio.overtake(3, 40);
 assert(pass.volume > quiet && pass.playbackRate > low);
+const original = media.get('audio-engine').volume;
+audio.setLevel('master',50);
+audio.setLevel('engine',40);
+assert(Math.abs(media.get('audio-engine').volume-original*0.2)<1e-6);
+audio.setLevel('effects',0);
+assert.equal(pass.volume,0);
 audio.toggle();
+const restored = new RideAudio();
+assert.deepEqual(restored.levels,{master:50,engine:40,effects:0});
+assert(!restored.enabled);
 audio.overtake(5, 40);
 assert([...media.values()].every(a=>a.paused),'Muting must silence every sound');
 audio.toggle();
@@ -44,4 +57,5 @@ assert.equal(media.get('audio-engine').paused,false,'Unmuting while riding must 
 audio.stop();
 assert([...media.values()].every(a=>a.paused),'Pausing must stop every sound');
 delete globalThis.document;
+delete globalThis.localStorage;
 console.log('Checks passed: throttle inputs, speed increase, steering limits, braking, collision separation, audio start/brake/mute/resume/pause.');

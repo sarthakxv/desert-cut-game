@@ -30,6 +30,10 @@ for (let seed = 1; seed <= 20; seed++) {
   }
   const ride = newRide();
   for (let i=0; i<30/dt; i++) assert(!tick(traffic, ride, 0, false, true));
+  assert.equal(ride.speed, 0);
+  assert(ride.overtaken >= 5, 'Stopped bike must see passing traffic');
+  assert.equal(ride.passed, 0);
+  assert.equal(ride.score, 0);
   assert(traffic.cars.every((car,i,cars) => !i || cars[i-1].z - car.z >= 29.99));
   let hit = false;
   for (let i=0; i<8/dt && !hit; i++) hit = tick(traffic, ride);
@@ -82,4 +86,37 @@ run.x = 1;
 assert(advanceTraffic(collision, run, dt));
 assert.equal(run.score, 2000);
 assert.equal(run.passed, 7);
+// A stopped motorcycle cannot strafe. Rear traffic must avoid every lane,
+// including the edges of the road, and should never award player points.
+for (const x of [-6, -5.1, -3.4, -1.7, 0, 1.7, 3.4, 5.1, 6]) {
+  const parked = {...newRide(), speed:0, x};
+  const road = createTraffic(seeded(17));
+  for (let i=0; i<60/dt; i++) assert(!tick(road, parked, 1, false, true));
+  assert.equal(parked.x, x);
+  assert.equal(parked.distance, 0);
+  for (let i=0; i<120; i++) assert(!tick(road, parked, -1, false, false));
+  assert.equal(parked.distance, 0, 'Releasing the brake at rest must not engage throttle');
+  assert.equal(parked.x, x);
+  tick(road, parked);
+  assert(parked.speed > 0 && !parked.stopped);
+  assert.equal(parked.score, 0);
+  assert(parked.overtaken > 10);
+}
+
+// Pass at low relative speed, then brake and let that same sedan pass back.
+const reversal = createTraffic(seeded(4));
+const bike = {...newRide(), speed:22, x:1.7};
+const sedan = reversal.cars[0];
+for (const car of reversal.cars) car.z += 94;
+sedan.speed = 17;
+for (let i=0; i<90; i++) assert(!advanceTraffic(reversal, bike, dt));
+assert.equal(bike.score, 100);
+for (let i=0; i<300; i++) assert(!tick(reversal, bike, 0, false, true));
+assert.equal(reversal.lastOvertaker, sedan);
+assert.equal(bike.overtaken, 1);
+assert.equal(bike.score, 100);
+bike.speed = 50;
+for (let i=0; i<100; i++) assert(!advanceTraffic(reversal, bike, dt));
+assert(sedan.passed);
+assert.equal(bike.score, 100, 'Repassing the same car must not farm points');
 console.log('Traffic checks passed: fixed lines, braking, 20 × 5 km, difficulty, close passes and combos.');

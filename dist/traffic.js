@@ -4,7 +4,7 @@ export const MAX_MULTIPLIER = 5;
 const NEAR_MISS_GAP = 2.1;
 
 export function newRide() {
-  return { x:0, speed:18, distance:0, misses:0, passed:0, combo:0, maxCombo:0, score:0 };
+  return { x:0, speed:18, stopped:false, distance:0, misses:0, passed:0, overtaken:0, combo:0, maxCombo:0, score:0 };
 }
 
 // Every group covers the four lane centers and the three dividers, in a new
@@ -55,54 +55,133 @@ export function createTraffic(random = Math.random) {
   return traffic;
 }
 
+const rearClear = BIKE_Z + CONTACT_LENGTH;
+const frontClear = BIKE_Z - CONTACT_LENGTH;
+
+function moveToward(x, target, step) {
+  return x + Math.max(-step, Math.min(step, target - x));
+}
+
+function passingLane(x, riderX) {
+  let best = null;
+  for (const lane of LANES) {
+    if (Math.abs(lane - riderX) < 1.6) continue;
+    if (best === null || Math.abs(lane - x) < Math.abs(best - x)) best = lane;
+  }
+  return best;
+}
+
+// Rotate a model out of the fog and back in behind the camera. This car must
+// clear the front of the bike before it can ever count as a player pass.
+function spawnBehind(traffic, ride) {
+  const { cars, random } = traffic;
+  // Alternate through traffic with drivers likely to merge after a pass.
+  const merge = ride.overtaken % 2 === 0;
+  const preferred = merge ? (random() < 0.5 ? -1.7 : 1.7) : LANES[Math.floor(random()*4)];
+  const lane = passingLane(preferred, ride.x);
+  const spacing = 35 + random()*10;
+  cars.pop();
+  cars.unshift({
+    merge, from:lane, target:lane, x:lane, z:28, spacing, speed:15 + random()*5,
+    progress:1, passed:true, closest:Infinity
+  });
+}
+
+function driveBehind(car, ride, dt) {
+  // Finish merging once clear. If the bike brakes on our line, follow at
+  // a safe gap until we have moved far enough sideways to come alongside.
+  if (car.z >= rearClear) {
+    const lane = passingLane(car.x, ride.x);
+    car.x = moveToward(car.x, lane, 2.8*dt);
+  }
+  if (car.z < rearClear && Math.abs(car.x - ride.x) < 1.25 && car.lastZ >= rearClear) {
+    car.z = rearClear;
+  }
+  if (car.z <= frontClear) {
+    ride.overtaken++;
+    car.passed = false;
+    car.closest = Infinity;
+    car.from = car.x;
+    car.target = passingLane(car.x, ride.x);
+    car.progress = 1;
+  }
+}
+
+function driveAhead(car, ride, dt) {
+  // If the bike falls back, finish the maneuver in a lane instead of
+  // straddling the divider indefinitely. A close pass stays predictable.
+  if (car.merge && car.z < -55 && ride.speed > 21 && car.progress === 1) {
+    car.merge = false;
+    car.from = car.x;
+    car.target = Math.abs(car.x) < 2 ? 0 : Math.sign(car.x)*3.4;
+    car.progress = 0;
+  }
+  if (car.z < car.lastZ && car.z < frontClear && car.progress > 0 && !LANES.includes(car.target)) {
+    // Continue in the indicated direction to the lane across the divider.
+    const direction = Math.sign(car.target - car.from);
+    car.target = LANES.find(lane => Math.abs(lane - car.target - direction*1.7) < 0.01);
+    car.progress = 1;
+  }
+  if (car.progress === 1) {
+    car.x = moveToward(car.x, car.target, 1.7*dt);
+    return;
+  }
+  car.progress = Math.max(car.progress, Math.min(1, (car.z + 85) / 60));
+  const t = car.progress;
+  car.x = car.from + (car.target - car.from) * t * t * (3 - 2 * t);
+}
+
+function finishPass(car, ride) {
+  car.passed = true;
+  // A brake-and-repass of the same vehicle cannot farm points.
+  if (car.counted) return;
+  car.counted = true;
+  ride.passed++;
+  if (car.closest <= NEAR_MISS_GAP) {
+    ride.misses++;
+    ride.combo++;
+    ride.maxCombo = Math.max(ride.maxCombo, ride.combo);
+    ride.score += 100 * Math.min(MAX_MULTIPLIER, ride.combo);
+  } else {
+    ride.combo = 0;
+  }
+}
+
 export function advanceTraffic(traffic, ride, dt) {
   const { cars } = traffic;
-  // Front to back, so quicker cars can follow without piling up. Once clear
-  // of the bike, retire each car behind the camera even if the rider brakes.
   for (let i = cars.length - 1; i >= 0; i--) {
     const car = cars[i];
-    if (car.passed) {
-      car.z += Math.max(10, ride.speed - car.speed) * dt;
-      continue;
-    }
-    car.z += (ride.speed - car.speed) * dt;
     const leader = cars[i + 1];
+    car.lastZ = car.z;
+    car.z += (ride.speed - car.speed) * dt;
     if (leader) {
       const limit = leader.z + car.spacing;
-      car.z = Math.max(limit, Math.min(limit + 10, car.z));
+      car.z = Math.max(limit, car.z);
+      // Close a big gap gradually, never teleport to the next vehicle.
+      if (car.z > limit + 10) car.z = Math.max(limit + 10, car.z - 3*dt);
     }
-
-    // Commit early and hold a predictable line for the last 25 meters.
-    // Braking must never rewind a lane change.
-    car.progress = Math.max(car.progress, Math.min(1, (car.z + 85) / 60));
-    const t = car.progress;
-    car.x = car.from + (car.target - car.from) * t * t * (3 - 2 * t);
-
-    if (overlaps(ride.x, car.x, car.z)) return true;
-    if (Math.abs(car.z - BIKE_Z) < CONTACT_LENGTH) {
-      car.closest = Math.min(car.closest, Math.abs(ride.x - car.x));
-    } else if (car.z >= BIKE_Z + CONTACT_LENGTH) {
-      car.passed = true;
-      ride.passed++;
-      if (car.closest <= NEAR_MISS_GAP) {
-        ride.misses++;
-        ride.combo++;
-        ride.maxCombo = Math.max(ride.maxCombo, ride.combo);
-        ride.score += 100 * Math.min(MAX_MULTIPLIER, ride.combo);
-      } else {
-        ride.combo = 0;
-      }
+    if (car.passed) {
+      driveBehind(car, ride, dt);
+      if (!car.passed) traffic.lastOvertaker = car;
     } else {
-      car.closest = Infinity;
+      driveAhead(car, ride, dt);
+      if (car.z >= rearClear) {
+        finishPass(car, ride);
+        traffic.lastPass = car;
+      }
+      else if (car.z > frontClear) car.closest = Math.min(car.closest, Math.abs(ride.x-car.x));
+      else car.closest = Infinity;
+    }
+    if (overlaps(ride.x, car.x, car.z)) {
+      traffic.collision = car;
+      return true;
     }
   }
 
-  // After a long stop, keep the queue just beyond the fog until the rider catches up.
-  if (cars[0].z < -260) {
-    const offset = -255 - cars[0].z;
-    for (const car of cars) car.z += offset;
+  if (ride.speed < 15 && cars[0].z < -20 && cars.at(-1).z < -260) {
+    spawnBehind(traffic, ride);
   }
-  while (cars[0].z > 22) {
+  while (cars[0].z > 42) {
     cars.shift();
     const tail = cars.at(-1);
     cars.push(spawn(traffic, tail.z - tail.spacing, ride.distance));

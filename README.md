@@ -19,19 +19,24 @@ in `dist/vendor`, together with its MIT license.
 - W or Up: throttle.
 - S, Down, or Space: brake.
 - P or Escape: pause or resume.
-- On-screen buttons support touch controls; the header toggles sound.
+- F toggles fullscreen where supported. M toggles sound.
+- Settings and pause include saved master, engine and effects volume controls.
+- Touch steering and pedals appear on coarse-pointer devices.
 - R after a crash: ride again.
 
 ## Traffic and scoring
 
 Amber arrows show which way a car is moving. Vehicles can drift across lane
 dividers or switch lanes. Traffic gets tighter and lane changes become more
-frequent as you ride. Brake to give yourself more time to react.
+frequent as you ride. Hold brake to stop and use throttle to pull away.
+Faster traffic passes from behind
+when you slow down. These passes earn no points, and passing the same car
+again after braking cannot earn a second reward.
 
 A close pass earns 100 points. Chain consecutive close passes to earn 200,
 300, 400 and then 500 points per pass. A wide pass resets the multiplier.
 The chain can keep growing past 5×. Best distance and longest chain are
-saved in the browser after a crash.
+saved in the browser after a crash, restart or return to the main menu.
 
 ## Development
 
