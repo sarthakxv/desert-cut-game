@@ -4,16 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#e9deca">
-  <meta name="description" content="Ride a desert highway, dodge traffic, and beat your best distance in Open Road.">
-  <title>Open Road</title>
+  <meta name="description" content="Ride a desert highway, dodge traffic, and beat your best distance in Desert Cut.">
+  <title>Desert Cut</title>
   <link rel="stylesheet" href="style.css?v=2">
   <script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
 </head>
 <body>
-  <main id="game" aria-label="Open Road game">
+  <main id="game" aria-label="Desert Cut game">
     <canvas id="road" aria-label="3D highway. A/D or left/right to steer, W or up to accelerate, S, down, or Space to brake, P to pause." tabindex="0"></canvas>
     <header class="topbar">
-      <a class="wordmark" href="./" aria-label="Open Road home">OPEN<span>ROAD</span><i>↗</i></a>
+      <a class="wordmark" href="./" aria-label="Desert Cut home">DESERT<span>CUT</span><i>↗</i></a>
       <div class="route"><span class="live-dot"></span> ROUTE 01 <b>DESERT HIGHWAY</b></div>
       <div class="header-actions"><button id="sound" class="sound-button" aria-label="Mute sound" aria-pressed="false">SOUND ON</button><button id="pause" class="icon-button" aria-label="Pause game" disabled>Ⅱ</button></div>
     </header>
@@ -26,13 +26,13 @@
     <section id="menu" class="menu" aria-labelledby="menu-title">
       <div class="eyebrow"><span>THE ROAD IS YOURS</span><span>01 / DESERT</span></div>
       <h1 id="menu-title">JUST ONE<br>MORE <em>RIDE.</em></h1>
-      <p id="menu-description">An open road. A little nerve.<br>How close can you get?</p>
+      <p id="menu-description">A desert highway. A little nerve.<br>How close can you get?</p>
       <button id="start" class="primary" disabled><span id="start-label">LOADING THE HIGHWAY</span><span aria-hidden="true">↗</span></button>
       <div id="load-status" class="load-status" role="status">Bringing the desert to your browser…</div>
       <div class="instructions"><div><kbd>←</kbd><kbd>→</kbd><span>STEER</span></div><div><kbd>W</kbd><kbd>↑</kbd><span>THROTTLE</span></div><div><kbd>S</kbd><kbd>↓</kbd><span>BRAKE</span></div><div><kbd>P</kbd><span>PAUSE</span></div></div>
     </section>
     <section id="pause-menu" class="pause-menu" aria-labelledby="pause-title" hidden><span class="eyebrow">TAKE A BREATHER</span><h2 id="pause-title">Roadside stop.</h2><p>Your ride is right where you left it.</p><button id="resume" class="primary">BACK TO THE ROAD <span>↗</span></button></section>
-    <footer class="bottom"><span id="edition">OPEN ROAD <b>WEB PROTOTYPE / 01</b></span><span class="speed" id="speedometer" hidden><strong id="speed">0</strong> KM/H</span><span class="road-note">KEEP YOUR EYES ON THE ROAD <i>↗</i></span></footer>
+    <footer class="bottom"><span id="edition">DESERT CUT <b>WEB PROTOTYPE / 01</b></span><span class="speed" id="speedometer" hidden><strong id="speed">0</strong> KM/H</span><span class="road-note">KEEP YOUR EYES ON THE ROAD <i>↗</i></span></footer>
     <nav class="touch-controls" id="touch-controls" aria-label="Driving controls" hidden><div class="steering-controls"><button data-control="left" aria-label="Steer left">←</button><button data-control="right" aria-label="Steer right">→</button></div><div class="pedals"><button data-control="brake" aria-label="Brake" aria-pressed="false" class="brake">BRAKE<small>S / ↓ / SPACE</small></button><button data-control="accelerate" aria-label="Accelerate" aria-pressed="false" class="throttle">THROTTLE<small>W / ↑</small></button></div></nav>
     <div id="vignette" aria-hidden="true"></div>
   </main>
@@ -41,6 +41,6 @@
   <audio id="audio-near-miss" src="assets/audio/near-miss.mp3?v=2" preload="none"></audio>
   <audio id="audio-brake" src="assets/audio/brake.mp3?v=2" preload="none"></audio>
   <audio id="audio-crash" src="assets/audio/crash.mp3?v=2" preload="none"></audio>
-  <script type="module" src="game.js?v=3"></script>
+  <script type="module" src="game.js?v=4"></script>
 </body>
 </html>

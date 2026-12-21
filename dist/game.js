@@ -35,8 +35,12 @@ let ride = {x:0, speed:0, distance:0, misses:0, passed:0};
 const highwayChunks = [], cars = [];
 const CHUNK_LENGTH = 935 * 0.45;
 const ROUTE_ORIGIN = 40;
+const BEST_DISTANCE_KEY = 'desert-cut-best';
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-try { best = Number(localStorage.getItem('open-road-best')) || 0; } catch {}
+try {
+  // Existing players may still have their best distance under the previous name.
+  best = Number(localStorage.getItem(BEST_DISTANCE_KEY) ?? localStorage.getItem('open-road-best')) || 0;
+} catch {}
 function setBest() { $('best').innerHTML = `${Math.floor(best).toLocaleString()}<span>m</span>`; }
 setBest();
 
@@ -122,7 +126,8 @@ function crash() {
   audio.stop();audio.play('crash',0.5);
   updateHud();
   document.body.classList.remove('riding');
-  best=Math.max(best,ride.distance);try{localStorage.setItem('open-road-best',String(best));}catch{}
+  best = Math.max(best, ride.distance);
+  try { localStorage.setItem(BEST_DISTANCE_KEY, String(best)); } catch {}
   setBest();$('touch-controls').hidden=true;$('pause').disabled=true;
   $('menu-title').innerHTML='CLOSE CALL.<br>GO <em>AGAIN.</em>';
   $('menu-description').textContent=`${Math.floor(ride.distance).toLocaleString()} meters. ${ride.misses} near misses. There’s always another stretch of road.`;
@@ -204,4 +209,4 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 // Read-only state for repeatable browser smoke tests and future tuning.
-window.openRoad={getState:()=>({mode,...ride,best,carCount:cars.length,assetsReady:!!bike}),pause:pauseRide};
+window.desertCut={getState:()=>({mode,...ride,best,carCount:cars.length,assetsReady:!!bike}),pause:pauseRide};

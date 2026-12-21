@@ -1,4 +1,4 @@
-# Open Road
+# Desert Cut
 
 A browser motorcycle game set on a desert highway. Dodge traffic, collect near
 misses, and beat your best distance.
