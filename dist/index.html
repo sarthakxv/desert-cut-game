@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#e9deca">
   <meta name="description" content="Ride a desert highway, dodge traffic, and beat your best distance in Desert Cut.">
   <title>Desert Cut</title>
-  <link rel="stylesheet" href="style.css?v=2">
+  <link rel="stylesheet" href="style.css?v=4">
   <script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
 </head>
 <body>
@@ -20,20 +20,22 @@
     <section id="hud" class="hud" aria-label="Ride statistics" hidden>
       <div class="stat"><span>DISTANCE</span><strong id="distance">0<span>m</span></strong></div>
       <div class="stat"><span>NEAR MISSES</span><strong id="misses">00</strong></div>
+      <div class="stat points"><span>POINTS <b id="combo"></b></span><strong id="score">0</strong></div>
       <div class="stat best"><span>PERSONAL BEST</span><strong id="best">0<span>m</span></strong></div>
     </section>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <section id="menu" class="menu" aria-labelledby="menu-title">
       <div class="eyebrow"><span>THE ROAD IS YOURS</span><span>01 / DESERT</span></div>
       <h1 id="menu-title">JUST ONE<br>MORE <em>RIDE.</em></h1>
-      <p id="menu-description">A desert highway. A little nerve.<br>How close can you get?</p>
+      <p id="menu-description">Watch for turn signals. Dodge traffic.<br>Chain close passes for up to 5× points.</p>
       <button id="start" class="primary" disabled><span id="start-label">LOADING THE HIGHWAY</span><span aria-hidden="true">↗</span></button>
       <div id="load-status" class="load-status" role="status">Bringing the desert to your browser…</div>
       <div class="instructions"><div><kbd>←</kbd><kbd>→</kbd><span>STEER</span></div><div><kbd>W</kbd><kbd>↑</kbd><span>THROTTLE</span></div><div><kbd>S</kbd><kbd>↓</kbd><span>BRAKE</span></div><div><kbd>P</kbd><span>PAUSE</span></div></div>
     </section>
     <section id="pause-menu" class="pause-menu" aria-labelledby="pause-title" hidden><span class="eyebrow">TAKE A BREATHER</span><h2 id="pause-title">Roadside stop.</h2><p>Your ride is right where you left it.</p><button id="resume" class="primary">BACK TO THE ROAD <span>↗</span></button></section>
-    <footer class="bottom"><span id="edition">DESERT CUT <b>WEB PROTOTYPE / 01</b></span><span class="speed" id="speedometer" hidden><strong id="speed">0</strong> KM/H</span><span class="road-note">KEEP YOUR EYES ON THE ROAD <i>↗</i></span></footer>
+    <footer class="bottom"><span id="edition">DESERT CUT <b>WEB PROTOTYPE / 01</b></span><span class="speed" id="speedometer" hidden><strong id="speed">0</strong> KM/H<i aria-hidden="true" class="speed-track"><i id="speed-fill"></i></i></span><span class="road-note">KEEP YOUR EYES ON THE ROAD <i>↗</i></span></footer>
     <nav class="touch-controls" id="touch-controls" aria-label="Driving controls" hidden><div class="steering-controls"><button data-control="left" aria-label="Steer left">←</button><button data-control="right" aria-label="Steer right">→</button></div><div class="pedals"><button data-control="brake" aria-label="Brake" aria-pressed="false" class="brake">BRAKE<small>S / ↓ / SPACE</small></button><button data-control="accelerate" aria-label="Accelerate" aria-pressed="false" class="throttle">THROTTLE<small>W / ↑</small></button></div></nav>
+    <div id="pass-edge" aria-hidden="true"></div>
     <div id="vignette" aria-hidden="true"></div>
   </main>
   <audio id="audio-engine" src="assets/audio/engine.mp3?v=2" preload="none"></audio>
@@ -41,6 +43,6 @@
   <audio id="audio-near-miss" src="assets/audio/near-miss.mp3?v=2" preload="none"></audio>
   <audio id="audio-brake" src="assets/audio/brake.mp3?v=2" preload="none"></audio>
   <audio id="audio-crash" src="assets/audio/crash.mp3?v=2" preload="none"></audio>
-  <script type="module" src="game.js?v=4"></script>
+  <script type="module" src="game.js?v=6"></script>
 </body>
 </html>

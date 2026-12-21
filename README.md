@@ -20,8 +20,18 @@ in `dist/vendor`, together with its MIT license.
 - S, Down, or Space: brake.
 - P or Escape: pause or resume.
 - On-screen buttons support touch controls; the header toggles sound.
+- R after a crash: ride again.
 
-Sound starts when Play is pressed. Personal best distance is saved in the browser.
+## Traffic and scoring
+
+Amber arrows show which way a car is moving. Vehicles can drift across lane
+dividers or switch lanes. Traffic gets tighter and lane changes become more
+frequent as you ride. Brake to give yourself more time to react.
+
+A close pass earns 100 points. Chain consecutive close passes to earn 200,
+300, 400 and then 500 points per pass. A wide pass resets the multiplier.
+The chain can keep growing past 5×. Best distance and longest chain are
+saved in the browser after a crash.
 
 ## Development
 

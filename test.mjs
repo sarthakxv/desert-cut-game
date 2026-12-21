@@ -1,3 +1,5 @@
+import './feedback.test.mjs';
+import './traffic.test.mjs';
 import assert from 'node:assert/strict';
 import { advanceRide, overlaps } from './dist/simulation.js';
 import { readControls } from './dist/controls.js';
@@ -29,7 +31,13 @@ assert.equal(media.get('audio-engine').paused,false,'Start must play the engine'
 audio.update(45,{accelerate:true,brake:true});
 assert.equal(media.get('audio-brake').paused,false,'Braking must play the skid sound');
 assert(media.get('audio-engine').playbackRate>1,'Engine pitch must respond to speed');
+audio.overtake(0, 40);
+const pass = media.get('audio-near-miss');
+const quiet = pass.volume, low = pass.playbackRate;
+audio.overtake(3, 40);
+assert(pass.volume > quiet && pass.playbackRate > low);
 audio.toggle();
+audio.overtake(5, 40);
 assert([...media.values()].every(a=>a.paused),'Muting must silence every sound');
 audio.toggle();
 assert.equal(media.get('audio-engine').paused,false,'Unmuting while riding must restore the engine');

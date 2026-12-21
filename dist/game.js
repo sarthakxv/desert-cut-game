@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { LANES, overlaps, advanceRide } from './simulation.js?v=2';
+import { advanceRide } from './simulation.js';
+import { MAX_MULTIPLIER, newRide, createTraffic, advanceTraffic } from './traffic.js';
 import { readControls } from './controls.js';
-import { RideAudio } from './sound.js';
+import { RideAudio } from './sound.js?v=2';
+import { createFeedback } from './feedback.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('road');
@@ -31,13 +33,18 @@ scene.add(sun);
 const keys = new Set();
 const touch = {left:false,right:false,brake:false,accelerate:false};
 let mode = 'loading', bike, carTemplate, toastTimer = 0, best = 0, renderClock = 0;
-let ride = {x:0, speed:0, distance:0, misses:0, passed:0};
+let ride = {...newRide(), speed:0}, traffic = createTraffic();
 const highwayChunks = [], cars = [];
+const vehicles = new THREE.Group();
+scene.add(vehicles);
 const CHUNK_LENGTH = 935 * 0.45;
 const ROUTE_ORIGIN = 40;
+let bestChain = 0;
+const BEST_CHAIN_KEY = 'desert-cut-best-chain';
 const BEST_DISTANCE_KEY = 'desert-cut-best';
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 try {
+  bestChain = Number(localStorage.getItem(BEST_CHAIN_KEY)) || 0;
   // Existing players may still have their best distance under the previous name.
   best = Number(localStorage.getItem(BEST_DISTANCE_KEY) ?? localStorage.getItem('open-road-best')) || 0;
 } catch {}
@@ -86,10 +93,15 @@ try {
     chunk.position.set(0, 4.998*0.45, ROUTE_ORIGIN-i*CHUNK_LENGTH);
     highwayChunks.push(chunk); scene.add(chunk);
   }
-  for(let i=0;i<9;i++) {
+  for(const car of traffic.cars) {
     const model=carTemplate.clone(true);
-    model.position.set(LANES[i%4],0,-45-i*30);
-    cars.push({model,velocity:15+(i%3)*3,passed:false});scene.add(model);
+    model.position.set(car.x,0,car.z);
+    const signal = document.createElement('span');
+    signal.className = 'signal';
+    signal.hidden = true;
+    signal.setAttribute('aria-hidden','true');
+    $('game').append(signal);
+    cars.push({model,signal});vehicles.add(model);
   }
   mode='menu'; $('start').disabled=false; $('start-label').textContent='HIT THE HIGHWAY';
   $('load-status').textContent='Ready when you are.';
@@ -100,13 +112,27 @@ try {
   mode='error';
 }
 
+const feedback = createFeedback(scene, camera, bike, vehicles, reducedMotion);
+const marker = new THREE.Vector3();
+function drawTraffic() {
+  cars.forEach(({model, signal}, i) => {
+    const car = traffic.cars[i];
+    model.position.set(car.x, 0, car.z);
+    signal.hidden = mode !== 'playing' || car.from === car.target || car.z < -120 || car.progress >= 1;
+    if (signal.hidden) return;
+    marker.set(car.x, 2.6, car.z).project(camera);
+    signal.textContent = car.target > car.from ? '»' : '«';
+    signal.style.left = (marker.x + 1) * 50 + '%';
+    signal.style.top = (1 - marker.y) * 50 + '%';
+  });
+}
 function clearInput() {keys.clear();Object.keys(touch).forEach(k=>touch[k]=false);}
 function startRide() {
   if(!bike || mode==='loading') return;
-  clearInput();ride={x:0,speed:18,distance:0,misses:0,passed:0};bike.position.x=0;bike.rotation.z=0;
+  clearInput();ride=newRide();traffic=createTraffic();feedback.reset();
   $('toast').textContent='';toastTimer=0;
   highwayChunks.forEach((c,i)=>c.position.z=ROUTE_ORIGIN-i*CHUNK_LENGTH);
-  cars.forEach((c,i)=>{c.model.position.set(LANES[i%4],0,-45-i*30);c.passed=false;});
+  drawTraffic();
   mode='playing';document.body.classList.add('riding');
   audio.stop();audio.start();
   $('menu').hidden=true;$('pause-menu').hidden=true;$('hud').hidden=false;$('speedometer').hidden=false;
@@ -116,34 +142,67 @@ function startRide() {
 function pauseRide() {
   if(mode!=='playing' && mode!=='paused') return;
   mode=mode==='playing'?'paused':'playing';clearInput();
+  drawTraffic();
   if(mode==='paused')audio.stop();else audio.start(false);
   $('pause-menu').hidden=mode!=='paused';$('touch-controls').hidden=mode!=='playing';
   $('pause').textContent=mode==='paused'?'▶':'Ⅱ';$('pause').setAttribute('aria-label',mode==='paused'?'Resume game':'Pause game');
   if(mode==='paused') $('resume').focus();else canvas.focus();
 }
 function crash() {
-  mode='crashed';clearInput();bike.rotation.z=0.45;
+  mode='impact';clearInput();
+  feedback.collide(ride, traffic.cars.find(car => !car.passed));
   audio.stop();audio.play('crash',0.5);
-  updateHud();
-  document.body.classList.remove('riding');
+  $('hud').hidden=true;$('speedometer').hidden=true;
+  $('toast').textContent='';
   best = Math.max(best, ride.distance);
-  try { localStorage.setItem(BEST_DISTANCE_KEY, String(best)); } catch {}
+  bestChain = Math.max(bestChain, ride.maxCombo);
+  try {
+    localStorage.setItem(BEST_DISTANCE_KEY, String(best));
+    localStorage.setItem(BEST_CHAIN_KEY, String(bestChain));
+  } catch {}
   setBest();$('touch-controls').hidden=true;$('pause').disabled=true;
-  $('menu-title').innerHTML='CLOSE CALL.<br>GO <em>AGAIN.</em>';
-  $('menu-description').textContent=`${Math.floor(ride.distance).toLocaleString()} meters. ${ride.misses} near misses. There’s always another stretch of road.`;
-  $('start-label').textContent='RIDE AGAIN';$('load-status').textContent='A new run. A little more nerve.';
+}
+function showResults() {
+  mode='crashed';
+  document.body.classList.remove('riding');
+  $('menu-title').innerHTML='RIDE OVER.<br>GO <em>AGAIN.</em>';
+  $('menu-description').textContent=`${Math.floor(ride.distance).toLocaleString()} m · ${ride.score.toLocaleString()} points · ${ride.misses} near misses · Best chain ${ride.maxCombo}`;
+  $('start-label').textContent='RIDE AGAIN';
+  $('load-status').textContent=`Best distance ${Math.floor(best).toLocaleString()} m · Record chain ${bestChain} · R to retry`;
   $('menu').hidden=false;$('start').focus();
 }
 function updateHud() {
   $('distance').innerHTML=`${Math.floor(ride.distance).toLocaleString()}<span>m</span>`;
   $('speed').textContent=Math.round(ride.speed*3.6);
   $('misses').textContent=String(ride.misses).padStart(2,'0');
+  $('score').textContent=ride.score.toLocaleString();
+  $('combo').textContent=ride.combo ? '×' + Math.min(MAX_MULTIPLIER, ride.combo) : '';
   const input = readControls(keys,touch);
   for(const button of document.querySelectorAll('[data-control="accelerate"], [data-control="brake"]')) {
     button.setAttribute('aria-pressed',String(mode==='playing' && input[button.dataset.control]));
   }
 }
-function notify(text) {$('toast').textContent=text;toastTimer=1.5;}
+function passedCar(points) {
+  // A completed pass remains behind the bike until it leaves the camera.
+  const car = traffic.cars[0];
+  feedback.overtake(car.x - ride.x, points > 0);
+  audio.overtake(ride.combo, ride.speed - car.speed);
+  const toast = $('toast');
+  if (!points) {
+    toast.textContent='';
+    toastTimer=0;
+    return;
+  }
+  toast.textContent = (ride.combo === 1 ? 'NEAR MISS' : ride.combo + ' IN A ROW') + '  +' + points;
+  toastTimer = 1.2;
+  if (!reducedMotion) {
+    toast.animate([
+      {transform:'translate(-50%, 9px) scale(.88)',opacity:0.4},
+      {transform:'translate(-50%, 0) scale(1.08)',opacity:1,offset:0.42},
+      {transform:'translate(-50%, 0) scale(1)'}
+    ], {duration:270,easing:'ease-out'});
+  }
+}
 $('start').addEventListener('click',()=>{if(mode!=='error')startRide();});
 $('pause').addEventListener('click',pauseRide);$('resume').addEventListener('click',pauseRide);
 $('sound').addEventListener('click',()=>{
@@ -155,7 +214,7 @@ $('sound').addEventListener('click',()=>{
 addEventListener('keydown',e=>{
   if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(e.code) && mode==='playing')e.preventDefault();
   if((e.code==='KeyP'||e.code==='Escape')&&!e.repeat)pauseRide();
-  if(e.code==='KeyR'&&mode==='crashed')startRide();
+  if(e.code==='KeyR'&&!e.repeat&&(mode==='crashed'||mode==='impact'))startRide();
   if(mode==='playing')keys.add(e.code);
 });
 addEventListener('keyup',e=>keys.delete(e.code));
@@ -172,41 +231,35 @@ function frame(now) {
   const dt=Math.min((now-previous)/1000,0.05);previous=now;renderClock+=dt;
   if(mode==='playing') {
     const input=readControls(keys,touch);
-    advanceRide(ride,input,dt);
+    const lastScore = ride.score, passed = ride.passed, distance = ride.distance, previousX = ride.x;
+    let hit = false;
+    const steps = Math.ceil(dt * 120);
+    for(let i=0; i<steps && !hit; i++) {
+      advanceRide(ride,input,dt/steps);
+      hit = advanceTraffic(traffic,ride,dt/steps);
+    }
     audio.update(ride.speed,input);
-    bike.position.x=ride.x;
-    bike.rotation.z=THREE.MathUtils.damp(bike.rotation.z,-input.steer*0.19,8,dt);
+    if (ride.passed > passed) passedCar(ride.score - lastScore);
+    feedback.chase(ride, input, previousX, dt);
     for(const chunk of highwayChunks) {
-      chunk.position.z+=ride.speed*dt;
+      chunk.position.z+=ride.distance-distance;
       if(chunk.position.z>CHUNK_LENGTH+ROUTE_ORIGIN)chunk.position.z-=CHUNK_LENGTH*3;
     }
-    for(const car of cars) {
-      car.model.position.z+=(ride.speed-car.velocity)*dt;
-      if(overlaps(ride.x,car.model.position.x,car.model.position.z)){crash();break;}
-      if(car.model.position.z>6&&!car.passed) {
-        car.passed=true;ride.passed++;
-        const gap=Math.abs(ride.x-car.model.position.x);
-        if(gap<2.65){ride.misses++;notify('NEAR MISS +1');audio.play('near-miss',0.3);}
-      }
-      if(car.model.position.z>28) {
-        // Spawn beyond the furthest car, keeping every lane's next obstacle visible.
-        const farthest=Math.min(...cars.map(c=>c.model.position.z));
-        car.model.position.z=Math.min(-160,farthest-24-Math.random()*30);
-        car.model.position.x=LANES[Math.floor(Math.random()*LANES.length)];car.passed=false;
-      } else if(car.model.position.z < -380) {car.model.position.z=-350;}
-    }
-    hudClock+=dt;if(hudClock>0.08){updateHud();hudClock=0;}
-    const target=new THREE.Vector3(ride.x*0.95,4.1,11);
-    camera.position.lerp(target,1-Math.exp(-dt*8));
-    camera.lookAt(ride.x*0.95,1.3,-17);
+    if(hit) crash();
+    hudClock+=dt;
+    if(hudClock>0.08 || ride.passed > passed){updateHud();hudClock=0;}
+    camera.updateMatrixWorld();
+    drawTraffic();
+  } else if(mode==='impact') {
+    if(feedback.crashFrame(dt)) showResults();
   } else if(mode==='menu'||mode==='loading'||mode==='error') {
     camera.position.set(-9,5.0,10.0);camera.lookAt(2.8,0.5,-4);
     if(bike&&!reducedMotion)bike.rotation.z=Math.sin(renderClock*0.6)*0.012;
   }
-  if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)$('toast').textContent='';}
+  if(mode==='playing' && toastTimer>0){toastTimer-=dt;if(toastTimer<=0)$('toast').textContent='';}
   renderer.render(scene,camera);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 // Read-only state for repeatable browser smoke tests and future tuning.
-window.desertCut={getState:()=>({mode,...ride,best,carCount:cars.length,assetsReady:!!bike}),pause:pauseRide};
+window.desertCut={getState:()=>({mode,...ride,best,bestChain,carCount:cars.length,assetsReady:!!bike}),pause:pauseRide};

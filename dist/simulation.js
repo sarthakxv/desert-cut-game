@@ -1,6 +1,7 @@
 export const LANES = [-5.1, -1.7, 1.7, 5.1];
+export const BIKE_Z = 2, CONTACT_LENGTH = 2.9;
 export function overlaps(playerX, carX, carZ) {
-  return Math.abs(playerX - carX) < 1.25 && Math.abs(carZ - 2) < 2.9;
+  return Math.abs(playerX - carX) < 1.25 && Math.abs(carZ - BIKE_Z) < CONTACT_LENGTH;
 }
 export function advanceRide(state, input, dt) {
   const targetSpeed = input.brake ? 0 : input.accelerate ? 62 : 24;

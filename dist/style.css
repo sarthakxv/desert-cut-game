@@ -7,3 +7,15 @@ body:not(.riding) #game::after{content:"";position:absolute;inset:0;z-index:2;po
 @media(min-width:701px){.speed{left:auto;right:0;bottom:160px;transform:none}}
 
 @media(max-height:550px){#game{min-height:0}}
+
+.signal{position:absolute;transform:translate(-50%,-100%);pointer-events:none;background:#28271fee;color:#ffb45e;font:700 22px/.9 'Barlow Condensed',sans-serif;padding:0 5px 3px;border-radius:4px}
+#combo:not(:empty){color:#fff9e9;background:#bc391e;padding:2px 5px;border-radius:3px;letter-spacing:0}
+.hud{gap:clamp(24px,4vw,60px)}
+@media(max-width:700px){.hud{gap:10px;justify-content:space-between;left:4vw;right:4vw}.stat.best{margin-left:0}.stat strong{font-size:clamp(23px,7vw,35px)}.stat>span{letter-spacing:.3px}.toast{top:34%;font-size:20px;white-space:nowrap}}
+
+.speed-track{display:block;height:4px;margin-top:9px;background:#252b2866;transform:skewX(-18deg);overflow:hidden}
+#speed-fill{display:block;height:100%;background:var(--cream);transform-origin:left}
+#speed-fill[data-drive=on]{background:var(--orange)}
+#pass-edge{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse 21% 47% at 0 65%,#ffd499a8,#e5502e33 50%,transparent)}
+#pass-edge[data-side=right]{transform:scaleX(-1)}
+.toast{white-space:nowrap;text-shadow:0 1px 4px #242c28,0 3px 12px #242c28bb}
